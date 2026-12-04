@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>สมุดบัญชี · MONEY BUDDY — บันทึกรายรับ-รายจ่าย</title>
+
+    <!-- Google Fonts: Prompt & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'Inter', 'sans-serif'],
+                        mono: ['Inter', 'Prompt', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-[#FAFAFA] text-[#111111] font-sans antialiased min-h-screen flex flex-col selection:bg-[#111111] selection:text-white">
+
+    <!-- =========================================================================
+         0. INITIAL AUTH CHECK LOADER (PREVENTS FLASH OF CONTENT)
+         ========================================================================= -->
+    <div id="authBootLoader" class="fixed inset-0 z-50 bg-[#FAFAFA] flex flex-col items-center justify-center p-4">
+        <div class="w-11 h-11 rounded-2xl bg-[#111111] text-white flex items-center justify-center mb-3 animate-pulse">
+            <i class="fa-solid fa-book-bookmark text-base"></i>
+        </div>
+        <p class="text-xs font-medium text-[#6B7280]">กำลังตรวจสอบสิทธิ์การเข้าใช้งาน...</p>
+    </div>
+
+    <!-- =========================================================================
+         1. STRICT LOGIN GATE (MANDATORY AUTHENTICATION SCREEN)
+         ========================================================================= -->
+    <div id="authGateView" class="hidden flex-grow flex items-center justify-center px-4 py-10 bg-[#FAFAFA]">
+        <div class="w-full max-w-md bg-white border border-[#E5E5E5] rounded-2xl p-6 sm:p-8 shadow-2xs">
+            
+            <!-- Brand Header -->
+            <div class="text-center mb-7">
+                <div class="w-12 h-12 rounded-2xl bg-[#111111] text-white flex items-center justify-center mx-auto mb-3.5">
+                    <i class="fa-solid fa-book-bookmark text-lg"></i>
+                </div>
+                <h1 class="font-bold text-xl sm:text-2xl text-[#111111] tracking-tight">สมุดบัญชี · MONEY BUDDY</h1>
+                <p class="text-xs sm:text-sm text-[#6B7280] mt-1">ระบบบันทึกรายรับ-รายจ่ายส่วนบุคคล กรุณาเข้าสู่ระบบก่อนใช้งาน</p>
+            </div>
+
+            <!-- One-Click Google Sign-In Button -->
+            <button type="button" id="googleSignInBtn" onclick="handleGoogleSignIn()" class="w-full py-3 px-4 bg-[#111111] hover:bg-neutral-800 active:bg-black text-white font-medium text-sm rounded-xl transition flex items-center justify-center gap-3 cursor-pointer">
+                <span class="w-5 h-5 bg-white rounded-full flex items-center justify-center shrink-0">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24">
+                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+                        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+                        <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+                        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+                    </svg>
+                </span>
+                <span>เข้าสู่ระบบด้วย Google</span>
+            </button>
+
+            <!-- Thai Error / Info Banner -->
+            <div id="authAlert" class="hidden mt-4 p-3.5 rounded-xl text-xs border border-[#E5E5E5] bg-[#FAFAFA] text-[#111111] flex items-start gap-2.5">
+                <i class="fa-solid fa-circle-exclamation mt-0.5 text-[#111111] shrink-0"></i>
+                <div id="authAlertText" class="leading-relaxed"></div>
+            </div>
+
+            <!-- Divider -->
+            <div class="relative my-6">
+                <div class="absolute inset-0 flex items-center">
+                    <div class="w-full border-t border-[#E5E5E5]"></div>
+                </div>
+                <div class="relative flex justify-center text-xs">
+                    <span class="px-3 bg-white text-[#6B7280]">หรือดำเนินการต่อด้วยอีเมล</span>
+                </div>
+            </div>
+
+            <!-- Email Auth Tabs -->
+            <div id="authTabs" class="grid grid-cols-2 gap-1 p-1 bg-[#FAFAFA] rounded-xl mb-5 border border-[#E5E5E5]">
+                <button type="button" id="tabSignIn" onclick="switchAuthMode('signin')" class="py-2 text-xs font-medium rounded-lg bg-white text-[#111111] shadow-2xs transition cursor-pointer">
+                    เข้าสู่ระบบ
+                </button>
+                <button type="button" id="tabSignUp" onclick="switchAuthMode('signup')" class="py-2 text-xs font-medium rounded-lg text-[#6B7280] hover:text-[#111111] transition cursor-pointer">
+                    สมัครสมาชิก
+                </button>
+            </div>
+
+            <!-- Email & Password Form -->
+            <form id="authForm" onsubmit="handleEmailAuthSubmit(event)" class="space-y-3.5">
+                <!-- Display Name (Sign Up Only) -->
+                <div id="displayNameWrapper" class="hidden">
+                    <label for="authDisplayName" class="block text-xs font-medium text-[#111111] mb-1.5">ชื่อผู้ใช้งาน</label>
+                    <input type="text" id="authDisplayName" autocomplete="name" placeholder="เช่น คุณสมชาย"
+                        class="w-full px-3.5 py-2.5 bg-[#FAFAFA] border border-[#E5E5E5] rounded-xl text-sm text-[#111111] focus:outline-none focus:border-[#111111] focus:bg-white transition">
+                </div>
+
+                <!-- Email -->
+                <div>
+                    <label for="authEmail" class="block text-xs font-medium text-[#111111] mb-1.5">อีเมล</label>
+                    <input type="email" id="authEmail" required autocomplete="email" placeholder="name@example.com"
+                        class="w-full px-3.5 py-2.5 bg-[#FAFAFA] border border-[#E5E5E5] rounded-xl text-sm text-[#111111] focus:outline-none focus:border-[#111111] focus:bg-white transition">
+                </div>
+
+                <!-- Password -->
+                <div id="passwordFieldWrapper">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="authPassword" class="block text-xs font-medium text-[#111111]">รหัสผ่าน</label>
+                        <button type="button" id="forgotPwdLink" onclick="switchAuthMode('reset')" class="text-xs text-[#6B7280] hover:text-[#111111] underline underline-offset-2 cursor-pointer">
+                            ลืมรหัสผ่าน?
+                        </button>
+                    </div>
+                    <div class="relative">
+                        <input type="password" id="authPassword" required autocomplete="current-password" placeholder="อย่างน้อย 6 ตัวอักษร"
+                            class="w-full px-3.5 py-2.5 bg-[#FAFAFA] border border-[#E5E5E5] rounded-xl text-sm text-[#111111] focus:outline-none focus:border-[#111111] focus:bg-white transition pr-10">
+                        <button type="button" onclick="togglePasswordVisibility()" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#6B7280] hover:text-[#111111] cursor-pointer">
+                            <i id="eyeIcon" class="fa-regular fa-eye text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Confirm Password (Sign Up Only) -->
+                <div id="confirmPasswordWrapper" class="hidden">
+                    <label for="authConfirmPassword" class="block text-xs font-medium text-[#111111] mb-1.5">ยืนยันรหัสผ่านอีกครั้ง</label>
+                    <input type="password" id="authConfirmPassword" autocomplete="new-password" placeholder="กรอกรหัสผ่านให้ตรงกัน"
+                        class="w-full px-3.5 py-2.5 bg-[#FAFAFA] border border-[#E5E5E5] rounded-xl text-sm text-[#111111] focus:outline-none focus:border-[#111111] focus:bg-white transition">
+                </div>
+
+                <button type="submit" id="authSubmitBtn" class="w-full py-3 px-4 bg-white hover:bg-[#FAFAFA] text-[#111111] border border-[#111111] font-medium text-sm rounded-xl transition flex items-center justify-center gap-2 mt-2 cursor-pointer">
+                    <span id="authSubmitText">เข้าสู่ระบบด้วยอีเมล</span>
+                </button>
+            </form>
+
+            <!-- Back to Sign In (Password Reset Mode) -->
+            <div id="backToSignInWrapper" class="hidden mt-5 text-center">
+                <button type="button" onclick="switchAuthMode('signin')" class="text-xs text-[#6B7280] hover:text-[#111111] font-medium inline-flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-arrow-left text-xs"></i>
+                    <span>กลับไปหน้าเข้าสู่ระบบ</span>
+                </button>
+            </div>
+
+            <!-- Security Footnote -->
+            <div class="mt-6 pt-4 border-t border-[#E5E5E5] text-center">
+                <p class="text-[11px] text-[#6B7280] flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-lock text-[10px]"></i>
+                    <span>ข้อมูลถูกแยกเก็บเฉพาะบัญชีของคุณบน Cloud Firestore</span>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         2. PROTECTED DASHBOARD VIEW (HIDDEN UNTIL SIGNED IN)
+         ========================================================================= -->
+    <div id="dashboardView" class="hidden flex-col min-h-screen">
+        
+        <!-- Top Navigation Bar -->
+        <header class="bg-white border-b border-[#E5E5E5] sticky top-0 z-30">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+                <!-- Brand -->
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-[#111111] text-white flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-book-bookmark text-sm"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-sm sm:text-base text-[#111111] leading-none">สมุดบัญชี · MONEY BUDDY</h1>
+                        <div class="flex items-center gap-1.5 mt-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#111111]"></span>
+                            <span class="text-[11px] text-[#6B7280]">ซิงก์ข้อมูลคลาวด์ส่วนตัว</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- User Info, Sample Data & Sign Out -->
+                <div class="flex items-center gap-2 sm:gap-2.5">
+                    <!-- Sample Data Button -->
+                    <button type="button" id="sampleDataBtn" onclick="addSampleData()" class="px-3 py-2 text-xs font-medium text-[#111111] bg-white hover:bg-[#FAFAFA] border border-[#E5E5E5] rounded-xl transition flex items-center gap-1.5 cursor-pointer" title="เพิ่มข้อมูลตัวอย่าง">
+                        <i class="fa-solid fa-wand-magic-sparkles text-[#6B7280]"></i>
+                        <span class="hidden md:inline">เพิ่มข้อมูลตัวอย่าง</span>
+                    </button>
+
+                    <!-- Authenticated User Pill -->
+                    <div class="flex items-center gap-2 px-2.5 py-1.5 bg-[#FAFAFA] border border-[#E5E5E5] rounded-xl">
+                        <div class="w-6 h-6 rounded-full bg-[#111111] text-white flex items-center justify-center text-[11px] font-semibold overflow-hidden shrink-0">
+                            <span id="userAvatarInitial">U</span>
+                            <img id="userAvatarImg" src="" alt="Avatar" class="hidden w-full h-full object-cover">
+                        </div>
+                        <div class="hidden sm:flex flex-col text-left max-w-[160px]">
+                            <span id="userDisplayName" class="text-xs font-semibold text-[#111111] truncate leading-tight">ผู้ใช้งาน</span>
+                            <span id="userEmailDisplay" class="text-[10px] text-[#6B7280] truncate leading-tight">user@example.com</span>
+                        </div>
+                    </div>
+
+                    <!-- Sign Out Button -->
+                    <button type="button" onclick="handleSignOut()" class="px-3.5 py-2 text-xs font-medium text-white bg-[#111111] hover:bg-neutral-800 rounded-xl transition flex items-center gap-1.5 cursor-pointer" title="ออกจากระบบ">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span class="hidden sm:inline">ออกจากระบบ</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+            
+            <!-- Period Filter Bar -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-5 py-3.5 rounded-2xl border border-[#E5E5E5]">
+                <div class="flex items-center justify-between sm:justify-start gap-2">
+                    <div class="flex items-center gap-2 text-sm text-[#111111]">
+                        <i class="fa-regular fa-calendar text-[#6B7280]"></i>
+                        <span class="font-medium">ช่วงเวลาแสดงผล:</span>
+                    </div>
+                    <span id="userMobileLabel" class="sm:hidden text-xs text-[#6B7280] truncate max-w-[150px]">บัญชีผู้ใช้</span>
+                </div>
+                <div class="w-full sm:w-60">
+                    <select id="monthFilter" onchange="renderApp()" class="w-full bg-[#FAFAFA] border border-[#E5E5E5] text-[#111111] text-sm rounded-xl focus:outline-none focus:border-[#111111] block px-3.5 py-2 font-medium cursor-pointer">
+                        <option value="all">ทั้งหมด (ทุกเดือน)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 1. Dashboard Summary Cards -->
+            <section class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+                <!-- Net Balance (Charcoal Accent Card) -->
+                <div class="bg-[#111111] text-white rounded-2xl p-6 border border-[#111111] flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-neutral-400 text-xs font-medium tracking-wide">ยอดคงเหลือสุทธิ</span>
+                            <i class="fa-solid fa-wallet text-neutral-400 text-sm"></i>
+                        </div>
+                        <h2 id="netBalanceDisplay" class="font-mono text-3xl font-bold tracking-tight">฿0.00</h2>
+                    </div>
+                    <p id="balanceStatusText" class="text-xs text-neutral-400 mt-4 pt-3 border-t border-neutral-800">
+                        รายรับและรายจ่ายสมดุลกัน
+                    </p>
+                </div>
+
+                <!-- Total Income -->
+                <div class="bg-white rounded-2xl p-6 border border-[#E5E5E5] flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[#6B7280] text-xs font-medium tracking-wide">รายรับทั้งหมด</span>
+                            <span class="w-7 h-7 rounded-lg bg-[#FAFAFA] border border-[#E5E5E5] text-[#111111] flex items-center justify-center text-xs">
+                                <i class="fa-solid fa-arrow-down"></i>
+                            </span>
+                        </div>
+                        <h2 id="totalIncomeDisplay" class="font-mono text-2xl sm:text-3xl font-bold text-[#111111]">฿0.00</h2>
+                    </div>
+                    <p id="incomeCountDisplay" class="text-xs text-[#6B7280] mt-4 pt-3 border-t border-[#FAFAFA]">
+                        จำนวน 0 รายการ
+                    </p>
+                </div>
+
+                <!-- Total Expense -->
+                <div class="bg-white rounded-2xl p-6 border border-[#E5E5E5] flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[#6B7280] text-xs font-medium tracking-wide">รายจ่ายทั้งหมด</span>
+                            <span class="w-7 h-7 rounded-lg bg-[#FAFAFA] border border-[#E5E5E5] text-[#6B7280] flex items-center justify-center text-xs">
+                                <i class="fa-solid fa-arrow-up"></i>
+                            </span>
+                        </div>
+                        <h2 id="totalExpenseDisplay" class="font-mono text-2xl sm:text-3xl font-bold text-[#6B7280]">฿0.00</h2>
+                    </div>
+                    <p id="expenseCountDisplay" class="text-xs text-[#6B7280] mt-4 pt-3 border-t border-[#FAFAFA]">
+                        จำนวน 0 รายการ
+                    </p>
+                </div>
+            </section>
+
+            <!-- 2. Monthly Budget Progress Bar -->
+            <section class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5E5E5]">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3.5">
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h3 class="font-semibold text-base text-[#111111]">งบประมาณรายจ่ายประจำเดือน</h3>
+                            <span id="budgetMonthLabel" class="text-xs px-2.5 py-0.5 bg-[#FAFAFA] text-[#6B7280] rounded-lg border border-[#E5E5E5] font-medium">เดือนปัจจุบัน</span>
+                        </div>
+                        <p id="budgetSummaryText" class="text-xs text-[#6B7280] mt-1">ใช้ไปแล้ว ฿0.00 จากงบประมาณ ฿0.00</p>
+                    </div>
+                    <button type="button" onclick="openBudgetModal()" class="self-start sm:self-auto px-3.5 py-2 text-xs font-medium text-[#111111] bg-[#FAFAFA] hover:bg-neutral-100 border border-[#E5E5E5] rounded-xl transition inline-flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-sliders text-[#6B7280]"></i>
+                        <span>ตั้งค่างบประมาณ</span>
+                    </button>
+                </div>
+
+                <!-- Monochrome Progress Track -->
+                <div class="w-full h-2.5 bg-[#FAFAFA] rounded-full overflow-hidden border border-[#E5E5E5]">
+                    <div id="budgetProgressBar" class="h-full bg-[#111111] transition-all duration-500 rounded-full" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between items-center mt-2 text-xs text-[#6B7280]">
+                    <span id="budgetPercentText">0% ของงบประมาณ</span>
+                    <span id="budgetRemainingText">คงเหลือ ฿0.00</span>
+                </div>
+            </section>
+
+            <!-- 3. Form & Monochrome Analytics Charts -->
+            <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Left Column: Add / Edit Transaction Form (4 cols) -->
+                <div class="lg:col-span-4 bg-white rounded-2xl p-6 border border-[#E5E5E5] h-fit">
+                    <div class="flex items-center justify-between mb-5">
+                        <h3 id="formTitle" class="font-semibold text-base text-[#111111]">บันทึกรายการใหม่</h3>
+                        <button id="cancelEditBtn" type="button" onclick="resetForm()" class="hidden text-xs text-[#6B7280] hover:text-[#111111] underline underline-offset-2 cursor-pointer">
+                            ยกเลิกการแก้ไข
+                        </button>
+                    </div>
+
+                    <form id="transactionForm" onsubmit="handleTransactionSubmit(event)" class="space-y-4">
+                        <input type="hidden" id="editId" value="">
+
+                        <!-- Type Toggle -->
+                        <div>
+                            <label class="block text-xs font-medium text-[#6B7280] mb-1.5">ประเภทรายการ</label>
+                            <div class="grid grid-cols-2 gap-1 p-1 bg-[#FAFAFA] rounded-xl border border-[#E5E5E5]">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="txType" value="expense" class="peer sr-only" checked onchange="updateCategoryOptions()">
+                                    <div class="text-center py-2 px-3 rounded-lg text-sm font-medium text-[#6B7280] peer-checked:bg-[#111111] peer-checked:text-white transition-all">
+                                        รายจ่าย
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="txType" value="income" class="peer sr-only" onchange="updateCategoryOptions()">
+                                    <div class="text-center py-2 px-3 rounded-lg text-sm font-medium text-[#6B7280] peer-checked:bg-[#111111] peer-checked:text-white transition-all">
+                                        รายรับ
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Amount -->
+                        <div>
+                            <label for="txAmount" class="block text-xs font-medium text-[#111111] mb-1.5">จำนวนเงิน (บาท)</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-[#6B7280] font-medium">฿</span>
+                                <input type="number" id="txAmount" step="0.01" min="0.01" required placeholder="0.00" 
+                                    class="w-full pl-8 pr-4 py-2.5 bg-[#FAFAFA] border border-[#E5E5E5] rounded-xl text-lg font-mono font-semibold text-[#111111] focus:outline-none focus:border-[#111111] focus:bg-white transition">
+                            </div>
+                        </div>
+
+                        <!-- Item Description -->
+                        <div>
+                            <label for="txTitle" class="block text-xs font-medium text-[#111111] mb-1.5">ชื่อรายการ</label>
+                            <input type="text" id="txTitle" required placeholder="เช่น อาหารกลางวัน, ค่ารถไฟฟ้า, เงินเดือน..." 
+                                class="w-full px-3.5 py-2.5 bg-[#FAFAFA] border border-[#E5E5E5] rounded-xl text-sm text-[#111111] focus:outline-none focus:border-[#111111] focus:bg-white transition">
+                        </div>
+
+                        <!-- Category & Date -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label for="txCategory" class="block text-xs font-medium text-[#111111] mb-1.5">หมวดหมู่</label>
+                                <select id="txCategory" class="w-full px-3 py-2.5 bg-[#FAFAFA] border border-[#E5E5E5] rounded-xl text-sm text-[#111111] focus:outline-none focus:border-[#111111] focus:bg-white transition cursor-pointer">
+                                </select>
+                            </div>
+                            <div>
+                                <label for="txDate" class="block text-xs font-medium text-[#111111] mb-1.5">วันที่</label>
+                                <input type="date" id="txDate" required 
+                                    class="w-full px-3 py-2.5 bg-[#FAFAFA] border border-[#E5E5E5] rounded-xl text-sm text-[#111111] focus:outline-none focus:border-[#111111] focus:bg-white transition">
+                            </div>
+                        </div>
+
+                        <!-- Submit Button -->
+                        <button type="submit" id="submitBtn" class="w-full py-3 px-4 bg-[#111111] hover:bg-neutral-800 active:bg-black text-white font-medium text-sm rounded-xl transition flex items-center justify-center gap-2 mt-2 cursor-pointer">
+                            <span>บันทึกรายการ</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Right Column: Monochrome Analytics Charts (8 cols) -->
+                <div class="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <!-- Donut Chart: Expense by Category -->
+                    <div class="bg-white rounded-2xl p-6 border border-[#E5E5E5] flex flex-col">
+                        <div class="flex items-start justify-between mb-4">
+                            <div>
+                                <h3 class="font-semibold text-base text-[#111111]">สัดส่วนรายจ่าย</h3>
+                                <p class="text-xs text-[#6B7280]">แยกตามหมวดหมู่</p>
+                            </div>
+                            <span class="w-8 h-8 rounded-xl bg-[#FAFAFA] border border-[#E5E5E5] text-[#111111] flex items-center justify-center text-xs">
+                                <i class="fa-solid fa-chart-pie"></i>
+                            </span>
+                        </div>
+                        <div class="relative flex-grow flex items-center justify-center min-h-[280px]">
+                            <canvas id="expenseDoughnutChart"></canvas>
+                            <div id="noExpenseChartMsg" class="hidden absolute inset-0 flex flex-col items-center justify-center text-[#6B7280] text-xs">
+                                <i class="fa-solid fa-chart-pie text-2xl mb-2 text-[#E5E5E5]"></i>
+                                <span>ยังไม่มีข้อมูลรายจ่าย</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bar Chart: Monthly Income vs Expense -->
+                    <div class="bg-white rounded-2xl p-6 border border-[#E5E5E5] flex flex-col">
+                        <div class="flex items-start justify-between mb-4">
+                            <div>
+                                <h3 class="font-semibold text-base text-[#111111]">เปรียบเทียบรายเดือน</h3>
+                                <p class="text-xs text-[#6B7280]">รายรับ และ รายจ่าย (ย้อนหลัง 6 เดือน)</p>
+                            </div>
+                            <span class="w-8 h-8 rounded-xl bg-[#FAFAFA] border border-[#E5E5E5] text-[#111111] flex items-center justify-center text-xs">
+                                <i class="fa-solid fa-chart-column"></i>
+                            </span>
+                        </div>
+                        <div class="relative flex-grow flex items-center justify-center min-h-[280px]">
+                            <canvas id="monthlyBarChart"></canvas>
+                            <div id="noBarChartMsg" class="hidden absolute inset-0 flex flex-col items-center justify-center text-[#6B7280] text-xs">
+                                <i class="fa-solid fa-chart-column text-2xl mb-2 text-[#E5E5E5]"></i>
+                                <span>ยังไม่มีข้อมูลสำหรับแสดงกราฟ</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. Transaction History & Search / Filter -->
+            <section class="bg-white rounded-2xl border border-[#E5E5E5] overflow-hidden">
+                <!-- Header & Filter Controls -->
+                <div class="p-5 sm:p-6 border-b border-[#E5E5E5] flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h3 class="font-semibold text-base text-[#111111]">ประวัติรายการทั้งหมด</h3>
+                        <p id="filteredCountText" class="text-xs text-[#6B7280] mt-0.5">แสดง 0 รายการ</p>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                        <!-- Filter Pills -->
+                        <div class="inline-flex bg-[#FAFAFA] p-1 rounded-xl border border-[#E5E5E5]">
+                            <button type="button" onclick="setTypeFilter('all')" id="filterAllBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white text-[#111111] shadow-2xs transition cursor-pointer">
+                                ทั้งหมด
+                            </button>
+                            <button type="button" onclick="setTypeFilter('income')" id="filterIncomeBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg text-[#6B7280] hover:text-[#111111] transition cursor-pointer">
+                                รายรับ
+                            </button>
+                            <button type="button" onclick="setTypeFilter('expense')" id="filterExpenseBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg text-[#6B7280] hover:text-[#111111] transition cursor-pointer">
+                                รายจ่าย
+                            </button>
+                        </div>
+
+                        <!-- Search Bar -->
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B7280] text-xs"></i>
+                            <input type="text" id="searchInput" oninput="renderTransactionList()" placeholder="ค้นหาชื่อรายการ..." 
+                                class="w-full sm:w-56 pl-9 pr-4 py-2 bg-[#FAFAFA] border border-[#E5E5E5] rounded-xl text-sm text-[#111111] focus:outline-none focus:border-[#111111] focus:bg-white transition">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Responsive Table -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-[#FAFAFA] text-[#6B7280] text-xs font-medium border-b border-[#E5E5E5]">
+                                <th class="py-3.5 px-6">วันที่</th>
+                                <th class="py-3.5 px-6">หมวดหมู่</th>
+                                <th class="py-3.5 px-6">ชื่อรายการ</th>
+                                <th class="py-3.5 px-6 text-right">จำนวนเงิน</th>
+                                <th class="py-3.5 px-6 text-center">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactionTableBody" class="divide-y divide-[#E5E5E5] text-sm">
+                            <!-- Rows injected here -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Empty State -->
+                <div id="emptyState" class="hidden py-14 px-4 text-center">
+                    <div class="w-12 h-12 bg-[#FAFAFA] text-[#6B7280] rounded-2xl flex items-center justify-center mx-auto mb-3 border border-[#E5E5E5]">
+                        <i class="fa-solid fa-receipt text-lg"></i>
+                    </div>
+                    <h4 class="font-medium text-[#111111] text-sm">ยังไม่มีรายการบันทึก</h4>
+                    <p class="text-xs text-[#6B7280] mt-1 max-w-xs mx-auto">เพิ่มรายการรายรับ-รายจ่ายด้านบน หรือกดปุ่ม "เพิ่มข้อมูลตัวอย่าง" เพื่อทดลองใช้งาน</p>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="bg-white border-t border-[#E5E5E5] py-4 mt-8">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-[#6B7280] gap-2">
+                <p>สมุดบัญชี · MONEY BUDDY — ระบบบันทึกรายรับ-รายจ่ายส่วนบุคคล</p>
+                <p>ซิงก์ข้อมูลส่วนตัวบนคลาวด์อย่างปลอดภัย</p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- =========================================================================
+         3. BUDGET & CONFIRMATION MODALS + TOAST
+         ========================================================================= -->
+    <!-- Monthly Budget Modal -->
+    <div id="budgetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-[2px] p-4">
+        <div class="bg-white border border-[#E5E5E5] rounded-2xl max-w-sm w-full p-6 shadow-lg">
+            <h3 class="font-bold text-lg text-[#111111]">ตั้งค่างบประมาณรายเดือน</h3>
+            <p class="text-xs text-[#6B7280] mt-1">กำหนดวงเงินรายจ่ายสูงสุดต่อเดือนเพื่อควบคุมค่าใช้จ่าย</p>
+            
+            <form onsubmit="saveMonthlyBudget(event)" class="mt-4 space-y-4">
+                <div>
+                    <label for="budgetInput" class="block text-xs font-medium text-[#111111] mb-1.5">วงเงินงบประมาณ (บาท)</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-[#6B7280] font-medium">฿</span>
+                        <input type="number" id="budgetInput" step="100" min="0" required placeholder="15000"
+                            class="w-full pl-8 pr-4 py-2.5 bg-[#FAFAFA] border border-[#E5E5E5] rounded-xl text-base font-mono font-semibold text-[#111111] focus:outline-none focus:border-[#111111] focus:bg-white transition">
+                    </div>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeBudgetModal()" class="px-4 py-2 text-xs font-medium text-[#6B7280] bg-[#FAFAFA] hover:bg-neutral-100 border border-[#E5E5E5] rounded-xl transition cursor-pointer">
+                        ยกเลิก
+                    </button>
+                    <button type="submit" class="px-4 py-2 text-xs font-medium text-white bg-[#111111] hover:bg-neutral-800 rounded-xl transition cursor-pointer">
+                        บันทึกงบประมาณ
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-[2px] p-4">
+        <div class="bg-white border border-[#E5E5E5] rounded-2xl max-w-sm w-full p-6 shadow-lg">
+            <h3 id="modalTitle" class="font-bold text-lg text-[#111111]">ยืนยันการลบรายการ</h3>
+            <p id="modalMessage" class="text-sm text-[#6B7280] mt-2 leading-relaxed">คุณต้องการลบรายการนี้ใช่หรือไม่?</p>
+            <div class="mt-6 flex items-center justify-end gap-2">
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 text-xs font-medium text-[#6B7280] bg-[#FAFAFA] hover:bg-neutral-100 border border-[#E5E5E5] rounded-xl transition cursor-pointer">
+                    ยกเลิก
+                </button>
+                <button type="button" id="modalConfirmBtn" class="px-4 py-2 text-xs font-medium text-white bg-[#111111] hover:bg-neutral-800 rounded-xl transition cursor-pointer">
+                    ยืนยันการลบ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- =========================================================================
+         4. FIREBASE SDK v11 & REAL-TIME APPLICATION LOGIC
+         ========================================================================= -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            setPersistence,
+            browserLocalPersistence,
+            GoogleAuthProvider,
+            signInWithPopup,
+            createUserWithEmailAndPassword, 
+            signInWithEmailAndPassword, 
+            updateProfile,
+            sendPasswordResetEmail, 
+            signOut, 
+            onAuthStateChanged 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            collection, 
+            doc, 
+            addDoc, 
+            setDoc, 
+            updateDoc, 
+            deleteDoc, 
+            onSnapshot, 
+            query,
+            orderBy,
+            serverTimestamp 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Production Firebase Configuration (money-buddy-609e0) ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyDMqLfx27vHEdpEwLZJtV0qQikNqmmqNA0",
+            authDomain: "money-buddy-609e0.firebaseapp.com",
+            projectId: "money-buddy-609e0",
+            storageBucket: "money-buddy-609e0.firebasestorage.app",
+            messagingSenderId: "22183966076",
+            appId: "1:22183966076:web:423ca3d2d82fb8260fa0f9",
+            measurementId: "G-NF71VFMMQ1"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // --- Application State ---
+        let currentUser = null;
+        let authMode = 'signin'; // 'signin' | 'signup' | 'reset'
+        let transactions = [];
+        let monthlyBudget = 0;
+        let currentTypeFilter = 'all';
+        let unsubscribeTransactions = null;
+        let unsubscribeBudget = null;
+        let doughnutChartInstance = null;
+        let barChartInstance = null;
+
+        // --- Categories & Monochrome Shades ---
+        const CATEGORIES = {
+            income: [
+                { id: 'salary', name: 'เงินเดือน', icon: 'fa-briefcase' },
+                { id: 'freelance', name: 'ฟรีแลนซ์/งานเสริม', icon: 'fa-laptop-code' },
+                { id: 'investment', name: 'ลงทุน/ปันผล', icon: 'fa-chart-line' },
+                { id: 'other_income', name: 'ของขวัญ/อื่นๆ', icon: 'fa-gift' }
+            ],
+            expense: [
+                { id: 'food', name: 'อาหารและเครื่องดื่ม', icon: 'fa-utensils' },
+                { id: 'transport', name: 'เดินทาง', icon: 'fa-train-subway' },
+                { id: 'housing', name: 'ที่พัก/บิล', icon: 'fa-house' },
+                { id: 'shopping', name: 'ช้อปปิ้ง', icon: 'fa-bag-shopping' },
+                { id: 'entertainment', name: 'บันเทิง', icon: 'fa-film' },
+                { id: 'health', name: 'สุขภาพ', icon: 'fa-heart-pulse' },
+                { id: 'other_expense', name: 'อื่นๆ', icon: 'fa-ellipsis' }
+            ]
+        };
+
+        const MONOCHROME_PALETTE = [
+            '#111111', '#374151', '#4B5563', '#6B7280', '#9CA3AF', '#D1D5DB', '#E5E5E5'
+        ];
+
+        const THAI_MONTHS = [
+            'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+            'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+        ];
+
+        // --- Strict Login Gate Initialization ---
+        async function initStrictAuthGate() {
+            setTodayDate();
+            updateCategoryOptions();
+
+            try {
+                await setPersistence(auth, browserLocalPersistence);
+            } catch (err) {
+                console.warn("Persistence setup warning:", err);
+            }
+
+            onAuthStateChanged(auth, async (user) => {
+                if (!user || user.isAnonymous) {
+                    if (user && user.isAnonymous) {
+                        try { await signOut(auth); } catch (_) {}
+                    }
+                    lockToAuthGate();
+                    return;
+                }
+                unlockDashboardForUser(user);
+            });
+        }
+
+        function showAuthGateScreen() {
+            document.getElementById('authBootLoader').classList.add('hidden');
+            document.getElementById('dashboardView').classList.add('hidden');
+            document.getElementById('dashboardView').classList.remove('flex');
+            document.getElementById('authGateView').classList.remove('hidden');
+            document.getElementById('authGateView').classList.add('flex');
+        }
+
+        function lockToAuthGate() {
+            currentUser = null;
+            transactions = [];
+            monthlyBudget = 0;
+
+            if (unsubscribeTransactions) {
+                unsubscribeTransactions();
+                unsubscribeTransactions = null;
+            }
+            if (unsubscribeBudget) {
+                unsubscribeBudget();
+                unsubscribeBudget = null;
+            }
+
+            showAuthGateScreen();
+        }
+
+        function unlockDashboardForUser(user) {
+            currentUser = user;
+
+            const displayName = user.displayName || (user.email ? user.email.split('@')[0] : 'ผู้ใช้งาน');
+            const emailText = user.email || '';
+
+            document.getElementById('userDisplayName').textContent = displayName;
+            document.getElementById('userEmailDisplay').textContent = emailText;
+            document.getElementById('userMobileLabel').textContent = displayName;
+
+            const avatarImg = document.getElementById('userAvatarImg');
+            const avatarInitial = document.getElementById('userAvatarInitial');
+            if (user.photoURL) {
+                avatarImg.src = user.photoURL;
+                avatarImg.classList.remove('hidden');
+                avatarInitial.classList.add('hidden');
+            } else {
+                avatarImg.classList.add('hidden');
+                avatarInitial.classList.remove('hidden');
+                avatarInitial.textContent = displayName.charAt(0).toUpperCase();
+            }
+
+            document.getElementById('authBootLoader').classList.add('hidden');
+            document.getElementById('authGateView').classList.add('hidden');
+            document.getElementById('authGateView').classList.remove('flex');
+            document.getElementById('dashboardView').classList.remove('hidden');
+            document.getElementById('dashboardView').classList.add('flex');
+
+            subscribeToFirestoreData(user.uid);
+        }
+
+        // --- Real-Time Cloud Firestore Sync (Per-User Isolation) ---
+        function subscribeToFirestoreData(uid) {
+            if (!uid) return;
+
+            if (unsubscribeTransactions) unsubscribeTransactions();
+            if (unsubscribeBudget) unsubscribeBudget();
+
+            const txColRef = collection(db, 'users', uid, 'transactions');
+            const txQuery = query(txColRef, orderBy('date', 'desc'));
+
+            unsubscribeTransactions = onSnapshot(txQuery, (snapshot) => {
+                transactions = snapshot.docs.map(docSnap => ({
+                    id: docSnap.id,
+                    ...docSnap.data()
+                }));
+                populateMonthFilter();
+                renderApp();
+            }, (error) => {
+                console.error("Firestore transactions error:", error);
+                showToast('ไม่สามารถซิงก์รายการจากคลาวด์ได้ กรุณาตรวจสอบ Firestore Rules');
+            });
+
+            const budgetDocRef = doc(db, 'users', uid, 'settings', 'budget');
+            unsubscribeBudget = onSnapshot(budgetDocRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    monthlyBudget = Number(docSnap.data().limit) || 0;
+                } else {
+                    monthlyBudget = 0;
+                }
+                updateBudgetUI();
+            }, (error) => {
+                console.error("Firestore budget error:", error);
+            });
+        }
+
+        // --- 1. One-Click Google Sign-In ---
+        window.handleGoogleSignIn = async function() {
+            hideAuthAlert();
+            const btn = document.getElementById('googleSignInBtn');
+            btn.disabled = true;
+
+            try {
+                const provider = new GoogleAuthProvider();
+                provider.setCustomParameters({ prompt: 'select_account' });
+                await signInWithPopup(auth, provider);
+                showToast('เข้าสู่ระบบด้วย Google สำเร็จ');
+            } catch (error) {
+                console.warn("Google Sign-In Error:", error.code, error.message);
+                if (error.code === 'auth/unauthorized-domain') {
+                    showAuthAlert(
+                        'โดเมนนี้ยังไม่ได้รับอนุญาตใน Firebase — กรุณานำชื่อโดเมนเว็บไซต์ไปเพิ่มใน <b>Firebase Console > Authentication > Settings > Authorized domains</b> หรือเข้าสู่ระบบด้วยอีเมลด้านล่างครับ'
+                    );
+                } else if (error.code === 'auth/popup-blocked') {
+                    showAuthAlert(
+                        'เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป Google — กรุณาอนุญาตป๊อปอัปสำหรับเว็บนี้ หรือเข้าสู่ระบบด้วยอีเมลด้านล่างครับ'
+                    );
+                } else if (error.code === 'auth/popup-closed-by-user') {
+                    showAuthAlert('คุณได้ปิดหน้าต่างเข้าสู่ระบบ Google ก่อนดำเนินการเสร็จสิ้น');
+                } else {
+                    showAuthAlert(translateFirebaseError(error.code));
+                }
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        // --- 2. Email & Password Authentication ---
+        window.switchAuthMode = function(mode) {
+            authMode = mode;
+            hideAuthAlert();
+
+            const tabSignIn = document.getElementById('tabSignIn');
+            const tabSignUp = document.getElementById('tabSignUp');
+            const authTabs = document.getElementById('authTabs');
+            const nameWrapper = document.getElementById('displayNameWrapper');
+            const nameInput = document.getElementById('authDisplayName');
+            const pwdWrapper = document.getElementById('passwordFieldWrapper');
+            const confirmWrapper = document.getElementById('confirmPasswordWrapper');
+            const forgotLink = document.getElementById('forgotPwdLink');
+            const submitText = document.getElementById('authSubmitText');
+            const backWrapper = document.getElementById('backToSignInWrapper');
+            const pwdInput = document.getElementById('authPassword');
+            const confirmInput = document.getElementById('authConfirmPassword');
+
+            if (mode === 'signin') {
+                authTabs.classList.remove('hidden');
+                tabSignIn.className = 'py-2 text-xs font-medium rounded-lg bg-white text-[#111111] shadow-2xs transition cursor-pointer';
+                tabSignUp.className = 'py-2 text-xs font-medium rounded-lg text-[#6B7280] hover:text-[#111111] transition cursor-pointer';
+                nameWrapper.classList.add('hidden');
+                nameInput.required = false;
+                pwdWrapper.classList.remove('hidden');
+                pwdInput.required = true;
+                forgotLink.classList.remove('hidden');
+                confirmWrapper.classList.add('hidden');
+                confirmInput.required = false;
+                backWrapper.classList.add('hidden');
+                submitText.textContent = 'เข้าสู่ระบบด้วยอีเมล';
+            } else if (mode === 'signup') {
+                authTabs.classList.remove('hidden');
+                tabSignUp.className = 'py-2 text-xs font-medium rounded-lg bg-white text-[#111111] shadow-2xs transition cursor-pointer';
+                tabSignIn.className = 'py-2 text-xs font-medium rounded-lg text-[#6B7280] hover:text-[#111111] transition cursor-pointer';
+                nameWrapper.classList.remove('hidden');
+                nameInput.required = true;
+                pwdWrapper.classList.remove('hidden');
+                pwdInput.required = true;
+                forgotLink.classList.add('hidden');
+                confirmWrapper.classList.remove('hidden');
+                confirmInput.required = true;
+                backWrapper.classList.add('hidden');
+                submitText.textContent = 'สมัครสมาชิกด้วยอีเมล';
+            } else if (mode === 'reset') {
+                authTabs.classList.add('hidden');
+                nameWrapper.classList.add('hidden');
+                nameInput.required = false;
+                pwdWrapper.classList.add('hidden');
+                pwdInput.required = false;
+                confirmWrapper.classList.add('hidden');
+                confirmInput.required = false;
+                backWrapper.classList.remove('hidden');
+                submitText.textContent = 'ส่งลิงก์รีเซ็ตรหัสผ่าน';
+            }
+        };
+
+        window.togglePasswordVisibility = function() {
+            const input = document.getElementById('authPassword');
+            const icon = document.getElementById('eyeIcon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fa-regular fa-eye-slash text-sm';
+            } else {
+                input.type = 'password';
+                icon.className = 'fa-regular fa-eye text-sm';
+            }
+        };
+
+        function showAuthAlert(htmlMessage) {
+            const box = document.getElementById('authAlert');
+            const text = document.getElementById('authAlertText');
+            text.innerHTML = htmlMessage;
+            box.classList.remove('hidden');
+        }
+
+        function hideAuthAlert() {
+            document.getElementById('authAlert').classList.add('hidden');
+        }
+
+        function translateFirebaseError(code) {
+            switch (code) {
+                case 'auth/invalid-email':
+                    return 'รูปแบบอีเมลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง';
+                case 'auth/user-disabled':
+                    return 'บัญชีผู้ใช้นี้ถูกระงับการใช้งาน';
+                case 'auth/user-not-found':
+                case 'auth/wrong-password':
+                case 'auth/invalid-credential':
+                    return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง';
+                case 'auth/email-already-in-use':
+                    return 'อีเมลนี้ถูกใช้งานแล้ว กรุณาเข้าสู่ระบบหรือใช้อีเมลอื่น';
+                case 'auth/weak-password':
+                    return 'รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร';
+                case 'auth/too-many-requests':
+                    return 'มีการทำรายการบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่';
+                case 'auth/network-request-failed':
+                    return 'ไม่สามารถเชื่อมต่อเครือข่ายได้ กรุณาตรวจสอบอินเทอร์เน็ต';
+                case 'auth/operation-not-allowed':
+                    return 'ระบบเข้าสู่ระบบด้วยอีเมลยังไม่ได้เปิดใช้งานใน Firebase';
+                default:
+                    return 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ กรุณาลองใหม่อีกครั้ง';
+            }
+        }
+
+        window.handleEmailAuthSubmit = async function(e) {
+            e.preventDefault();
+            hideAuthAlert();
+
+            const displayName = document.getElementById('authDisplayName').value.trim();
+            const email = document.getElementById('authEmail').value.trim();
+            const password = document.getElementById('authPassword').value;
+            const confirmPassword = document.getElementById('authConfirmPassword').value;
+            const btn = document.getElementById('authSubmitBtn');
+            const submitText = document.getElementById('authSubmitText');
+            const originalLabel = submitText.textContent;
+
+            if (authMode === 'signup') {
+                if (!displayName) {
+                    showAuthAlert('กรุณากรอกชื่อผู้ใช้งาน');
+                    return;
+                }
+                if (password !== confirmPassword) {
+                    showAuthAlert('รหัสผ่านทั้งสองช่องไม่ตรงกัน กรุณาตรวจสอบอีกครั้ง');
+                    return;
+                }
+            }
+
+            btn.disabled = true;
+            submitText.textContent = 'กำลังดำเนินการ...';
+
+            try {
+                if (authMode === 'signin') {
+                    await signInWithEmailAndPassword(auth, email, password);
+                    showToast('เข้าสู่ระบบสำเร็จ');
+                } else if (authMode === 'signup') {
+                    const userCred = await createUserWithEmailAndPassword(auth, email, password);
+                    if (userCred.user && displayName) {
+                        await updateProfile(userCred.user, { displayName });
+                        document.getElementById('userDisplayName').textContent = displayName;
+                        document.getElementById('userMobileLabel').textContent = displayName;
+                        document.getElementById('userAvatarInitial').textContent = displayName.charAt(0).toUpperCase();
+                    }
+                    showToast('สมัครสมาชิกและเข้าสู่ระบบสำเร็จ');
+                } else if (authMode === 'reset') {
+                    await sendPasswordResetEmail(auth, email);
+                    showAuthAlert('ส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ไปยังอีเมลของคุณเรียบร้อยแล้ว กรุณาตรวจสอบกล่องจดหมาย');
+                }
+            } catch (error) {
+                showAuthAlert(translateFirebaseError(error.code));
+            } finally {
+                btn.disabled = false;
+                submitText.textContent = originalLabel;
+            }
+        };
+
+        window.handleSignOut = async function() {
+            try {
+                await signOut(auth);
+                document.getElementById('authForm').reset();
+                switchAuthMode('signin');
+                lockToAuthGate();
+                showToast('ออกจากระบบเรียบร้อยแล้ว');
+            } catch (error) {
+                showToast('เกิดข้อผิดพลาดในการออกจากระบบ');
+            }
+        };
+
+        // --- Formatting Helpers ---
+        function formatCurrency(amount) {
+            return '฿' + Number(amount).toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
+        function formatThaiDate(dateStr) {
+            if (!dateStr) return '';
+            const [year, month, day] = dateStr.split('-');
+            const thaiYear = parseInt(year) + 543;
+            const monthName = THAI_MONTHS[parseInt(month) - 1];
+            return `${parseInt(day)} ${monthName} ${thaiYear}`;
+        }
+
+        function formatThaiMonthYear(ymStr) {
+            const [year, month] = ymStr.split('-');
+            const thaiYear = parseInt(year) + 543;
+            const monthName = THAI_MONTHS[parseInt(month) - 1];
+            return `${monthName} ${thaiYear}`;
+        }
+
+        function getCategoryMeta(type, categoryName) {
+            const list = CATEGORIES[type] || [];
+            return list.find(c => c.name === categoryName) || {
+                name: categoryName,
+                icon: 'fa-tag'
+            };
+        }
+
+        function setTodayDate() {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            document.getElementById('txDate').value = `${yyyy}-${mm}-${dd}`;
+        }
+
+        // --- Transaction CRUD Operations ---
+        window.updateCategoryOptions = function() {
+            const selectedType = document.querySelector('input[name="txType"]:checked').value;
+            const selectEl = document.getElementById('txCategory');
+            const options = CATEGORIES[selectedType];
+
+            selectEl.innerHTML = options.map(cat => 
+                `<option value="${cat.name}">${cat.name}</option>`
+            ).join('');
+        };
+
+        window.handleTransactionSubmit = async function(e) {
+            e.preventDefault();
+            if (!currentUser) return;
+
+            const editId = document.getElementById('editId').value;
+            const type = document.querySelector('input[name="txType"]:checked').value;
+            const amount = parseFloat(document.getElementById('txAmount').value);
+            const title = document.getElementById('txTitle').value.trim();
+            const category = document.getElementById('txCategory').value;
+            const date = document.getElementById('txDate').value;
+
+            if (!title || isNaN(amount) || amount <= 0 || !date) {
+                showToast('กรุณากรอกข้อมูลให้ครบถ้วน');
+                return;
+            }
+
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+
+            try {
+                if (editId) {
+                    const docRef = doc(db, 'users', currentUser.uid, 'transactions', editId);
+                    await updateDoc(docRef, {
+                        type, amount, title, category, date,
+                        updatedAt: serverTimestamp()
+                    });
+                    showToast('แก้ไขรายการเรียบร้อยแล้ว');
+                } else {
+                    const colRef = collection(db, 'users', currentUser.uid, 'transactions');
+                    await addDoc(colRef, {
+                        type, amount, title, category, date,
+                        createdAt: serverTimestamp()
+                    });
+                    showToast('บันทึกรายการสำเร็จ');
+                }
+                resetForm();
+            } catch (error) {
+                console.error("Save Transaction Error:", error);
+                showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูล');
+            } finally {
+                submitBtn.disabled = false;
+            }
+        };
+
+        window.editTransaction = function(id) {
+            const tx = transactions.find(t => t.id === id);
+            if (!tx) return;
+
+            document.getElementById('editId').value = tx.id;
+            document.querySelector(`input[name="txType"][value="${tx.type}"]`).checked = true;
+            updateCategoryOptions();
+
+            document.getElementById('txAmount').value = tx.amount;
+            document.getElementById('txTitle').value = tx.title;
+            document.getElementById('txCategory').value = tx.category;
+            document.getElementById('txDate').value = tx.date;
+
+            document.getElementById('formTitle').textContent = 'แก้ไขรายการ';
+            document.getElementById('submitBtn').innerHTML = '<span>บันทึกการแก้ไข</span>';
+            document.getElementById('cancelEditBtn').classList.remove('hidden');
+
+            document.getElementById('transactionForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+
+        window.resetForm = function() {
+            document.getElementById('transactionForm').reset();
+            document.getElementById('editId').value = '';
+            document.querySelector('input[name="txType"][value="expense"]').checked = true;
+            updateCategoryOptions();
+            setTodayDate();
+
+            document.getElementById('formTitle').textContent = 'บันทึกรายการใหม่';
+            document.getElementById('submitBtn').innerHTML = '<span>บันทึกรายการ</span>';
+            document.getElementById('cancelEditBtn').classList.add('hidden');
+        };
+
+        // --- Sample Data Generator (6 Realistic Thai Transactions) ---
+        window.addSampleData = async function() {
+            if (!currentUser) return;
+
+            const btn = document.getElementById('sampleDataBtn');
+            btn.disabled = true;
+
+            const now = new Date();
+            const ym = now.toISOString().slice(0, 7);
+            const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 15);
+            const prevYm = prevDate.toISOString().slice(0, 7);
+
+            const samples = [
+                { type: 'income', amount: 38000, title: 'เงินเดือนประจำเดือน', category: 'เงินเดือน', date: `${ym}-01` },
+                { type: 'income', amount: 6500, title: 'ออกแบบเว็บไซต์ฟรีแลนซ์', category: 'ฟรีแลนซ์/งานเสริม', date: `${ym}-10` },
+                { type: 'expense', amount: 8500, title: 'ค่าเช่าคอนโดและค่าน้ำไฟ', category: 'ที่พัก/บิล', date: `${ym}-03` },
+                { type: 'expense', amount: 2450, title: 'อาหารกลางวันและกาแฟ', category: 'อาหารและเครื่องดื่ม', date: `${ym}-06` },
+                { type: 'expense', amount: 1150, title: 'เติมเงินบัตรรถไฟฟ้า BTS', category: 'เดินทาง', date: `${ym}-08` },
+                { type: 'expense', amount: 1490, title: 'ซื้อเสื้อผ้าและของใช้', category: 'ช้อปปิ้ง', date: `${prevYm}-15` }
+            ];
+
+            try {
+                const colRef = collection(db, 'users', currentUser.uid, 'transactions');
+                for (const item of samples) {
+                    await addDoc(colRef, { ...item, createdAt: serverTimestamp() });
+                }
+                if (monthlyBudget === 0) {
+                    const budgetRef = doc(db, 'users', currentUser.uid, 'settings', 'budget');
+                    await setDoc(budgetRef, { limit: 20000, updatedAt: serverTimestamp() }, { merge: true });
+                }
+                showToast('เพิ่มข้อมูลตัวอย่าง 6 รายการเรียบร้อยแล้ว');
+            } catch (error) {
+                console.error("Sample data error:", error);
+                showToast('ไม่สามารถเพิ่มข้อมูลตัวอย่างได้');
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        // --- Monthly Budget Limit Management ---
+        window.openBudgetModal = function() {
+            document.getElementById('budgetInput').value = monthlyBudget > 0 ? monthlyBudget : '';
+            const modal = document.getElementById('budgetModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeBudgetModal = function() {
+            const modal = document.getElementById('budgetModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.saveMonthlyBudget = async function(e) {
+            e.preventDefault();
+            if (!currentUser) return;
+
+            const val = parseFloat(document.getElementById('budgetInput').value);
+            if (isNaN(val) || val < 0) return;
+
+            try {
+                const budgetRef = doc(db, 'users', currentUser.uid, 'settings', 'budget');
+                await setDoc(budgetRef, {
+                    limit: val,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+                closeBudgetModal();
+                showToast('อัปเดตงบประมาณรายเดือนเรียบร้อยแล้ว');
+            } catch (error) {
+                console.error("Budget save error:", error);
+                showToast('ไม่สามารถบันทึกงบประมาณได้');
+            }
+        };
+
+        function updateBudgetUI() {
+            const selectedMonth = document.getElementById('monthFilter').value;
+            const targetYm = selectedMonth === 'all' ? new Date().toISOString().slice(0, 7) : selectedMonth;
+
+            document.getElementById('budgetMonthLabel').textContent = formatThaiMonthYear(targetYm);
+
+            const monthExpense = transactions
+                .filter(t => t.type === 'expense' && t.date && t.date.startsWith(targetYm))
+                .reduce((sum, t) => sum + Number(t.amount), 0);
+
+            const progressBar = document.getElementById('budgetProgressBar');
+            const summaryText = document.getElementById('budgetSummaryText');
+            const percentText = document.getElementById('budgetPercentText');
+            const remainingText = document.getElementById('budgetRemainingText');
+
+            if (monthlyBudget <= 0) {
+                summaryText.textContent = `ใช้ไปแล้ว ${formatCurrency(monthExpense)} (ยังไม่ได้กำหนดวงเงินงบประมาณ)`;
+                progressBar.style.width = '0%';
+                percentText.textContent = '0%';
+                remainingText.textContent = 'กด "ตั้งค่างบประมาณ" เพื่อกำหนดวงเงิน';
+                remainingText.className = 'text-[#6B7280]';
+                return;
+            }
+
+            const ratio = (monthExpense / monthlyBudget) * 100;
+            const clampedWidth = Math.min(ratio, 100);
+            const remaining = monthlyBudget - monthExpense;
+
+            summaryText.textContent = `ใช้ไปแล้ว ${formatCurrency(monthExpense)} จากงบประมาณ ${formatCurrency(monthlyBudget)}`;
+            progressBar.style.width = `${clampedWidth}%`;
+            percentText.textContent = `${ratio.toFixed(1)}% ของงบประมาณ`;
+
+            if (remaining >= 0) {
+                remainingText.textContent = `คงเหลือ ${formatCurrency(remaining)}`;
+                remainingText.className = 'text-[#6B7280]';
+            } else {
+                remainingText.textContent = `เกินงบประมาณ ${formatCurrency(Math.abs(remaining))}`;
+                remainingText.className = 'text-[#111111] font-semibold';
+            }
+        }
+
+        // --- Filtering & Rendering ---
+        function populateMonthFilter() {
+            const selectEl = document.getElementById('monthFilter');
+            const currentVal = selectEl.value;
+
+            const monthsSet = new Set();
+            transactions.forEach(t => {
+                if (t.date && t.date.length >= 7) {
+                    monthsSet.add(t.date.substring(0, 7));
+                }
+            });
+
+            const sortedMonths = Array.from(monthsSet).sort().reverse();
+            let html = `<option value="all">ทั้งหมด (ทุกเดือน)</option>`;
+            sortedMonths.forEach(ym => {
+                html += `<option value="${ym}">${formatThaiMonthYear(ym)}</option>`;
+            });
+
+            selectEl.innerHTML = html;
+            if (sortedMonths.includes(currentVal) || currentVal === 'all') {
+                selectEl.value = currentVal;
+            }
+        }
+
+        window.setTypeFilter = function(type) {
+            currentTypeFilter = type;
+
+            const btns = {
+                all: document.getElementById('filterAllBtn'),
+                income: document.getElementById('filterIncomeBtn'),
+                expense: document.getElementById('filterExpenseBtn')
+            };
+
+            Object.keys(btns).forEach(key => {
+                if (key === type) {
+                    btns[key].className = 'px-3 py-1.5 text-xs font-medium rounded-lg bg-white text-[#111111] shadow-2xs transition cursor-pointer';
+                } else {
+                    btns[key].className = 'px-3 py-1.5 text-xs font-medium rounded-lg text-[#6B7280] hover:text-[#111111] transition cursor-pointer';
+                }
+            });
+
+            renderTransactionList();
+        };
+
+        function getMonthFilteredTransactions() {
+            const selectedMonth = document.getElementById('monthFilter').value;
+            if (selectedMonth === 'all') return transactions;
+            return transactions.filter(t => t.date && t.date.startsWith(selectedMonth));
+        }
+
+        window.renderApp = function() {
+            const monthFiltered = getMonthFilteredTransactions();
+            updateDashboardCards(monthFiltered);
+            updateBudgetUI();
+            updateCharts(monthFiltered);
+            renderTransactionList();
+        };
+
+        function updateDashboardCards(data) {
+            let totalIncome = 0;
+            let incomeCount = 0;
+            let totalExpense = 0;
+            let expenseCount = 0;
+
+            data.forEach(t => {
+                const amt = Number(t.amount) || 0;
+                if (t.type === 'income') {
+                    totalIncome += amt;
+                    incomeCount++;
+                } else {
+                    totalExpense += amt;
+                    expenseCount++;
+                }
+            });
+
+            const netBalance = totalIncome - totalExpense;
+
+            document.getElementById('netBalanceDisplay').textContent = formatCurrency(netBalance);
+            document.getElementById('totalIncomeDisplay').textContent = formatCurrency(totalIncome);
+            document.getElementById('incomeCountDisplay').textContent = `จำนวน ${incomeCount} รายการ`;
+            document.getElementById('totalExpenseDisplay').textContent = formatCurrency(totalExpense);
+            document.getElementById('expenseCountDisplay').textContent = `จำนวน ${expenseCount} รายการ`;
+
+            const statusEl = document.getElementById('balanceStatusText');
+            if (netBalance > 0) {
+                statusEl.textContent = 'ยอดเงินคงเหลือเป็นบวก';
+            } else if (netBalance < 0) {
+                statusEl.textContent = 'รายจ่ายสูงกว่ารายรับ';
+            } else {
+                statusEl.textContent = 'รายรับและรายจ่ายสมดุลกัน';
+            }
+        }
+
+        window.renderTransactionList = function() {
+            const monthFiltered = getMonthFilteredTransactions();
+            const searchQuery = document.getElementById('searchInput').value.toLowerCase().trim();
+
+            const filtered = monthFiltered.filter(t => {
+                const matchesType = currentTypeFilter === 'all' || t.type === currentTypeFilter;
+                const matchesSearch = !searchQuery || 
+                    (t.title && t.title.toLowerCase().includes(searchQuery)) || 
+                    (t.category && t.category.toLowerCase().includes(searchQuery));
+                return matchesType && matchesSearch;
+            });
+
+            filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            const tbody = document.getElementById('transactionTableBody');
+            const emptyState = document.getElementById('emptyState');
+            document.getElementById('filteredCountText').textContent = `แสดง ${filtered.length} รายการ`;
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = filtered.map(tx => {
+                const meta = getCategoryMeta(tx.type, tx.category);
+                const isIncome = tx.type === 'income';
+                const amountClass = isIncome ? 'text-[#111111] font-bold' : 'text-[#6B7280] font-semibold';
+                const badgeClass = isIncome 
+                    ? 'bg-[#111111] text-white' 
+                    : 'bg-[#FAFAFA] text-[#111111] border border-[#E5E5E5]';
+                const sign = isIncome ? '+' : '-';
+
+                return `
+                    <tr class="hover:bg-[#FAFAFA] transition">
+                        <td class="py-3.5 px-6 whitespace-nowrap text-[#6B7280] text-xs sm:text-sm">
+                            ${formatThaiDate(tx.date)}
+                        </td>
+                        <td class="py-3.5 px-6 whitespace-nowrap">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium ${badgeClass}">
+                                <i class="fa-solid ${meta.icon} text-[11px]"></i>
+                                <span>${tx.category}</span>
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-6 font-medium text-[#111111] max-w-xs truncate" title="${tx.title}">
+                            ${tx.title}
+                        </td>
+                        <td class="py-3.5 px-6 whitespace-nowrap text-right font-mono ${amountClass}">
+                            ${sign}${formatCurrency(tx.amount)}
+                        </td>
+                        <td class="py-3.5 px-6 whitespace-nowrap text-center">
+                            <div class="inline-flex items-center gap-1">
+                                <button type="button" onclick="editTransaction('${tx.id}')" class="p-2 text-[#6B7280] hover:text-[#111111] hover:bg-neutral-100 rounded-lg transition cursor-pointer" title="แก้ไข">
+                                    <i class="fa-solid fa-pen text-xs"></i>
+                                </button>
+                                <button type="button" onclick="confirmDeleteSingle('${tx.id}')" class="p-2 text-[#6B7280] hover:text-[#111111] hover:bg-neutral-100 rounded-lg transition cursor-pointer" title="ลบ">
+                                    <i class="fa-solid fa-trash text-xs"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        };
+
+        // --- Monochrome Charts (Chart.js) ---
+        function updateCharts(monthFilteredData) {
+            renderDoughnutChart(monthFilteredData);
+            renderBarChart();
+        }
+
+        function renderDoughnutChart(data) {
+            const ctx = document.getElementById('expenseDoughnutChart').getContext('2d');
+            const noDataMsg = document.getElementById('noExpenseChartMsg');
+
+            const expenses = data.filter(t => t.type === 'expense');
+            if (expenses.length === 0) {
+                if (doughnutChartInstance) doughnutChartInstance.destroy();
+                noDataMsg.classList.remove('hidden');
+                return;
+            }
+            noDataMsg.classList.add('hidden');
+
+            const categoryTotals = {};
+            expenses.forEach(t => {
+                categoryTotals[t.category] = (categoryTotals[t.category] || 0) + Number(t.amount);
+            });
+
+            const labels = Object.keys(categoryTotals);
+            const values = Object.values(categoryTotals);
+            const bgColors = labels.map((_, idx) => MONOCHROME_PALETTE[idx % MONOCHROME_PALETTE.length]);
+
+            if (doughnutChartInstance) {
+                doughnutChartInstance.destroy();
+            }
+
+            doughnutChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: values,
+                        backgroundColor: bgColors,
+                        borderWidth: 2,
+                        borderColor: '#FFFFFF',
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '66%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: { family: 'Prompt', size: 11 },
+                                color: '#6B7280',
+                                usePointStyle: true,
+                                padding: 12
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#111111',
+                            titleFont: { family: 'Prompt' },
+                            bodyFont: { family: 'Prompt' },
+                            callbacks: {
+                                label: function(context) {
+                                    const val = context.parsed;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const pct = ((val / total) * 100).toFixed(1);
+                                    return ` ${context.label}: ${formatCurrency(val)} (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderBarChart() {
+            const ctx = document.getElementById('monthlyBarChart').getContext('2d');
+            const noDataMsg = document.getElementById('noBarChartMsg');
+
+            if (transactions.length === 0) {
+                if (barChartInstance) barChartInstance.destroy();
+                noDataMsg.classList.remove('hidden');
+                return;
+            }
+            noDataMsg.classList.add('hidden');
+
+            const monthlyMap = {};
+            transactions.forEach(t => {
+                if (!t.date) return;
+                const ym = t.date.substring(0, 7);
+                if (!monthlyMap[ym]) monthlyMap[ym] = { income: 0, expense: 0 };
+                if (t.type === 'income') monthlyMap[ym].income += Number(t.amount);
+                else monthlyMap[ym].expense += Number(t.amount);
+            });
+
+            const sortedMonths = Object.keys(monthlyMap).sort().slice(-6);
+            const labels = sortedMonths.map(ym => {
+                const [y, m] = ym.split('-');
+                return `${THAI_MONTHS[parseInt(m) - 1].substring(0, 3)} ${(parseInt(y) + 543).toString().slice(-2)}`;
+            });
+            const incomeData = sortedMonths.map(ym => monthlyMap[ym].income);
+            const expenseData = sortedMonths.map(ym => monthlyMap[ym].expense);
+
+            if (barChartInstance) {
+                barChartInstance.destroy();
+            }
+
+            barChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'รายรับ',
+                            data: incomeData,
+                            backgroundColor: '#111111',
+                            borderRadius: 6,
+                            barPercentage: 0.6
+                        },
+                        {
+                            label: 'รายจ่าย',
+                            data: expenseData,
+                            backgroundColor: '#A3A3A3',
+                            borderRadius: 6,
+                            barPercentage: 0.6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#F3F4F6' },
+                            border: { display: false },
+                            ticks: {
+                                font: { family: 'Prompt', size: 10 },
+                                color: '#6B7280',
+                                callback: value => '฿' + value.toLocaleString()
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            border: { display: false },
+                            ticks: { font: { family: 'Prompt', size: 11 }, color: '#6B7280' }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: { family: 'Prompt', size: 11 },
+                                color: '#6B7280',
+                                usePointStyle: true
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#111111',
+                            titleFont: { family: 'Prompt' },
+                            bodyFont: { family: 'Prompt' },
+                            callbacks: {
+                                label: function(context) {
+                                    return ` ${context.dataset.label}: ${formatCurrency(context.parsed.y)}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Confirmation Modal ---
+        let pendingConfirmAction = null;
+
+        window.confirmDeleteSingle = function(id) {
+            if (!currentUser) return;
+            const tx = transactions.find(t => t.id === id);
+            if (!tx) return;
+
+            document.getElementById('modalTitle').textContent = 'ยืนยันการลบรายการ';
+            document.getElementById('modalMessage').textContent = `คุณต้องการลบรายการ "${tx.title}" (${formatCurrency(tx.amount)}) ใช่หรือไม่?`;
+
+            pendingConfirmAction = async () => {
+                try {
+                    const docRef = doc(db, 'users', currentUser.uid, 'transactions', id);
+                    await deleteDoc(docRef);
+                    if (document.getElementById('editId').value === id) resetForm();
+                    showToast('ลบรายการเรียบร้อยแล้ว');
+                } catch (error) {
+                    console.error("Delete Error:", error);
+                    showToast('ไม่สามารถลบรายการได้');
+                }
+            };
+
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeConfirmModal = function() {
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            pendingConfirmAction = null;
+        };
+
+        document.getElementById('modalConfirmBtn').addEventListener('click', async () => {
+            if (pendingConfirmAction) await pendingConfirmAction();
+            closeConfirmModal();
+        });
+
+        // --- Minimalist Toast Notification ---
+        function showToast(message) {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+
+            toast.className = 'bg-[#111111] text-white px-4 py-3 rounded-xl shadow-md text-xs sm:text-sm font-medium flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0 border border-neutral-800';
+            toast.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span><span>${message}</span>`;
+
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Start Strict Auth Gate immediately
+        initStrictAuthGate();
+    </script>
+</body>
+</html>
