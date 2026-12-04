@@ -60,7 +60,7 @@
             </div>
 
             <!-- One-Click Google Sign-In Button -->
-            <button type="button" id="googleSignInBtn" onclick="handleGoogleSignIn()" class="w-full py-3 px-4 bg-[#111111] hover:bg-neutral-800 active:bg-black text-white font-medium text-sm rounded-xl transition flex items-center justify-center gap-3 cursor-pointer">
+            <button type="button" id="googleSignInBtn" onclick="handleGoogleSignIn()" class="w-full py-3 px-4 bg-[#111111] hover:bg-neutral-800 active:bg-black disabled:opacity-60 text-white font-medium text-sm rounded-xl transition flex items-center justify-center gap-3 cursor-pointer">
                 <span class="w-5 h-5 bg-white rounded-full flex items-center justify-center shrink-0">
                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24">
                         <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
@@ -69,13 +69,13 @@
                         <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
                     </svg>
                 </span>
-                <span>เข้าสู่ระบบด้วย Google</span>
+                <span id="googleBtnText">เข้าสู่ระบบด้วย Google</span>
             </button>
 
-            <!-- Thai Error / Info Banner -->
+            <!-- Detailed Thai Error / Info Banner -->
             <div id="authAlert" class="hidden mt-4 p-3.5 rounded-xl text-xs border border-[#E5E5E5] bg-[#FAFAFA] text-[#111111] flex items-start gap-2.5">
                 <i class="fa-solid fa-circle-exclamation mt-0.5 text-[#111111] shrink-0"></i>
-                <div id="authAlertText" class="leading-relaxed"></div>
+                <div id="authAlertText" class="leading-relaxed break-words"></div>
             </div>
 
             <!-- Divider -->
@@ -94,7 +94,7 @@
                     เข้าสู่ระบบ
                 </button>
                 <button type="button" id="tabSignUp" onclick="switchAuthMode('signup')" class="py-2 text-xs font-medium rounded-lg text-[#6B7280] hover:text-[#111111] transition cursor-pointer">
-                    สมัครสมาชิก
+                    สมัครสมาชิกใหม่
                 </button>
             </div>
 
@@ -103,7 +103,7 @@
                 <!-- Display Name (Sign Up Only) -->
                 <div id="displayNameWrapper" class="hidden">
                     <label for="authDisplayName" class="block text-xs font-medium text-[#111111] mb-1.5">ชื่อผู้ใช้งาน</label>
-                    <input type="text" id="authDisplayName" autocomplete="name" placeholder="เช่น คุณสมชาย"
+                    <input type="text" id="authDisplayName" autocomplete="name" placeholder="เช่น ออมสิน"
                         class="w-full px-3.5 py-2.5 bg-[#FAFAFA] border border-[#E5E5E5] rounded-xl text-sm text-[#111111] focus:outline-none focus:border-[#111111] focus:bg-white transition">
                 </div>
 
@@ -138,7 +138,7 @@
                         class="w-full px-3.5 py-2.5 bg-[#FAFAFA] border border-[#E5E5E5] rounded-xl text-sm text-[#111111] focus:outline-none focus:border-[#111111] focus:bg-white transition">
                 </div>
 
-                <button type="submit" id="authSubmitBtn" class="w-full py-3 px-4 bg-white hover:bg-[#FAFAFA] text-[#111111] border border-[#111111] font-medium text-sm rounded-xl transition flex items-center justify-center gap-2 mt-2 cursor-pointer">
+                <button type="submit" id="authSubmitBtn" class="w-full py-3 px-4 bg-white hover:bg-[#FAFAFA] disabled:opacity-60 text-[#111111] border border-[#111111] font-medium text-sm rounded-xl transition flex items-center justify-center gap-2 mt-2 cursor-pointer">
                     <span id="authSubmitText">เข้าสู่ระบบด้วยอีเมล</span>
                 </button>
             </form>
@@ -552,6 +552,7 @@
             browserLocalPersistence,
             GoogleAuthProvider,
             signInWithPopup,
+            getRedirectResult,
             createUserWithEmailAndPassword, 
             signInWithEmailAndPassword, 
             updateProfile,
@@ -591,6 +592,7 @@
         // --- Application State ---
         let currentUser = null;
         let authMode = 'signin'; // 'signin' | 'signup' | 'reset'
+        let isGoogleAuthInProgress = false;
         let transactions = [];
         let monthlyBudget = 0;
         let currentTypeFilter = 'all';
@@ -632,10 +634,24 @@
             setTodayDate();
             updateCategoryOptions();
 
+            if (window.location.protocol === 'file:') {
+                showAuthGateScreen();
+                showAuthAlert(
+                    'คุณกำลังเปิดไฟล์จากในเครื่องโดยตรง (file://) ระบบล็อกอินของ Firebase จะทำงานเฉพาะเมื่อเปิดผ่านลิงก์เว็บออนไลน์ เช่น <b>https://asncameraman.github.io/Money-buddy/</b> เท่านั้นครับ'
+                );
+                return;
+            }
+
             try {
                 await setPersistence(auth, browserLocalPersistence);
             } catch (err) {
                 console.warn("Persistence setup warning:", err);
+            }
+
+            try {
+                await getRedirectResult(auth);
+            } catch (err) {
+                console.warn("Redirect result check:", err);
             }
 
             onAuthStateChanged(auth, async (user) => {
@@ -725,7 +741,7 @@
                 renderApp();
             }, (error) => {
                 console.error("Firestore transactions error:", error);
-                showToast('ไม่สามารถซิงก์รายการจากคลาวด์ได้ กรุณาตรวจสอบ Firestore Rules');
+                showToast('ไม่สามารถซิงก์รายการจากคลาวด์ได้ (' + (error.code || 'error') + ')');
             });
 
             const budgetDocRef = doc(db, 'users', uid, 'settings', 'budget');
@@ -743,9 +759,14 @@
 
         // --- 1. One-Click Google Sign-In ---
         window.handleGoogleSignIn = async function() {
+            if (isGoogleAuthInProgress) return;
             hideAuthAlert();
+
             const btn = document.getElementById('googleSignInBtn');
+            const btnText = document.getElementById('googleBtnText');
+            isGoogleAuthInProgress = true;
             btn.disabled = true;
+            btnText.textContent = 'กำลังเปิดหน้าต่าง Google...';
 
             try {
                 const provider = new GoogleAuthProvider();
@@ -754,21 +775,11 @@
                 showToast('เข้าสู่ระบบด้วย Google สำเร็จ');
             } catch (error) {
                 console.warn("Google Sign-In Error:", error.code, error.message);
-                if (error.code === 'auth/unauthorized-domain') {
-                    showAuthAlert(
-                        'โดเมนนี้ยังไม่ได้รับอนุญาตใน Firebase — กรุณานำชื่อโดเมนเว็บไซต์ไปเพิ่มใน <b>Firebase Console > Authentication > Settings > Authorized domains</b> หรือเข้าสู่ระบบด้วยอีเมลด้านล่างครับ'
-                    );
-                } else if (error.code === 'auth/popup-blocked') {
-                    showAuthAlert(
-                        'เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป Google — กรุณาอนุญาตป๊อปอัปสำหรับเว็บนี้ หรือเข้าสู่ระบบด้วยอีเมลด้านล่างครับ'
-                    );
-                } else if (error.code === 'auth/popup-closed-by-user') {
-                    showAuthAlert('คุณได้ปิดหน้าต่างเข้าสู่ระบบ Google ก่อนดำเนินการเสร็จสิ้น');
-                } else {
-                    showAuthAlert(translateFirebaseError(error.code));
-                }
+                showAuthAlert(translateFirebaseError(error, 'google'));
             } finally {
+                isGoogleAuthInProgress = false;
                 btn.disabled = false;
+                btnText.textContent = 'เข้าสู่ระบบด้วย Google';
             }
         };
 
@@ -798,6 +809,7 @@
                 nameInput.required = false;
                 pwdWrapper.classList.remove('hidden');
                 pwdInput.required = true;
+                pwdInput.autocomplete = 'current-password';
                 forgotLink.classList.remove('hidden');
                 confirmWrapper.classList.add('hidden');
                 confirmInput.required = false;
@@ -811,11 +823,12 @@
                 nameInput.required = true;
                 pwdWrapper.classList.remove('hidden');
                 pwdInput.required = true;
+                pwdInput.autocomplete = 'new-password';
                 forgotLink.classList.add('hidden');
                 confirmWrapper.classList.remove('hidden');
                 confirmInput.required = true;
                 backWrapper.classList.add('hidden');
-                submitText.textContent = 'สมัครสมาชิกด้วยอีเมล';
+                submitText.textContent = 'สมัครสมาชิกใหม่ด้วยอีเมล';
             } else if (mode === 'reset') {
                 authTabs.classList.add('hidden');
                 nameWrapper.classList.add('hidden');
@@ -852,8 +865,23 @@
             document.getElementById('authAlert').classList.add('hidden');
         }
 
-        function translateFirebaseError(code) {
+        function translateFirebaseError(error, context = 'email') {
+            const code = error && error.code ? error.code : 'unknown';
+
             switch (code) {
+                case 'auth/unauthorized-domain':
+                    return 'โดเมนนี้ยังไม่ได้รับอนุญาตใน Firebase — กรุณาเพิ่มชื่อโดเมนใน <b>Firebase Console > Authentication > Settings > Authorized domains</b>';
+                case 'auth/popup-blocked':
+                    return 'เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป Google — กรุณากดอนุญาตป๊อปอัปสำหรับเว็บนี้ หรือสมัคร/เข้าสู่ระบบด้วยอีเมลด้านล่างครับ';
+                case 'auth/popup-closed-by-user':
+                case 'auth/cancelled-popup-request':
+                    return 'หน้าต่างเข้าสู่ระบบ Google ถูกปิดก่อนเสร็จสิ้น (หากใช้ Safari บน Mac อาจถูกระบบบล็อกคุกกี้ข้ามเว็บไซต์ แนะนำให้เข้าสู่ระบบด้วยแท็บ <b>สมัครสมาชิกใหม่ / อีเมล</b> ด้านล่าง หรือเปิดผ่าน Chrome ครับ)';
+                case 'auth/internal-error':
+                case 'auth/web-storage-unsupported':
+                    if (context === 'google') {
+                        return 'เบราว์เซอร์บล็อกการเชื่อมต่อหน้าต่างป๊อปอัป Google (' + code + ') — หากใช้ Safari กรุณาปิด <b>Prevent cross-site tracking</b> ใน Settings > Privacy หรือสมัครสมาชิกด้วยอีเมลด้านล่างแทนครับ';
+                    }
+                    return 'เบราว์เซอร์บล็อกพื้นที่จัดเก็บข้อมูลชั่วคราว (' + code + ') — กรุณาออกจากโหมดไม่ระบุตัวตน (Private/Incognito) แล้วลองใหม่อีกครั้ง';
                 case 'auth/invalid-email':
                     return 'รูปแบบอีเมลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง';
                 case 'auth/user-disabled':
@@ -861,9 +889,9 @@
                 case 'auth/user-not-found':
                 case 'auth/wrong-password':
                 case 'auth/invalid-credential':
-                    return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง';
+                    return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง — หากยังไม่เคยสร้างบัญชีในระบบนี้ กรุณากด <button type="button" onclick="switchAuthMode(\'signup\')" class="underline font-semibold text-[#111111] cursor-pointer">สมัครสมาชิกใหม่ที่นี่</button> ก่อนเข้าสู่ระบบครับ';
                 case 'auth/email-already-in-use':
-                    return 'อีเมลนี้ถูกใช้งานแล้ว กรุณาเข้าสู่ระบบหรือใช้อีเมลอื่น';
+                    return 'อีเมลนี้สมัครสมาชิกไว้แล้ว กรุณาสลับไปแท็บ <button type="button" onclick="switchAuthMode(\'signin\')" class="underline font-semibold text-[#111111] cursor-pointer">เข้าสู่ระบบ</button> เพื่อใช้งานครับ';
                 case 'auth/weak-password':
                     return 'รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร';
                 case 'auth/too-many-requests':
@@ -871,9 +899,12 @@
                 case 'auth/network-request-failed':
                     return 'ไม่สามารถเชื่อมต่อเครือข่ายได้ กรุณาตรวจสอบอินเทอร์เน็ต';
                 case 'auth/operation-not-allowed':
-                    return 'ระบบเข้าสู่ระบบด้วยอีเมลยังไม่ได้เปิดใช้งานใน Firebase';
+                    return 'ระบบเข้าสู่ระบบด้วยวิธีนี้ยังไม่ได้เปิดใช้งานใน Firebase Console';
+                case 'auth/api-key-not-valid.-please-pass-a-valid-api-key.':
+                case 'auth/invalid-api-key':
+                    return 'รหัสเชื่อมต่อ API Key ในไฟล์ไม่ถูกต้อง กรุณาตรวจสอบค่า firebaseConfig';
                 default:
-                    return 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ กรุณาลองใหม่อีกครั้ง';
+                    return 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ (<b>' + code + '</b>) กรุณาลองใหม่อีกครั้ง';
             }
         }
 
@@ -918,10 +949,11 @@
                     showToast('สมัครสมาชิกและเข้าสู่ระบบสำเร็จ');
                 } else if (authMode === 'reset') {
                     await sendPasswordResetEmail(auth, email);
-                    showAuthAlert('ส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ไปยังอีเมลของคุณเรียบร้อยแล้ว กรุณาตรวจสอบกล่องจดหมาย');
+                    showAuthAlert('ส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ไปยังอีเมลของคุณเรียบร้อยแล้ว กรุณาตรวจสอบกล่องจดหมาย (รวมถึงโฟลเดอร์สแปม)');
                 }
             } catch (error) {
-                showAuthAlert(translateFirebaseError(error.code));
+                console.warn("Email Auth Error:", error.code, error.message);
+                showAuthAlert(translateFirebaseError(error, 'email'));
             } finally {
                 btn.disabled = false;
                 submitText.textContent = originalLabel;
@@ -1028,7 +1060,7 @@
                 resetForm();
             } catch (error) {
                 console.error("Save Transaction Error:", error);
-                showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูล');
+                showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูล (' + (error.code || 'error') + ')');
             } finally {
                 submitBtn.disabled = false;
             }
@@ -1099,7 +1131,7 @@
                 showToast('เพิ่มข้อมูลตัวอย่าง 6 รายการเรียบร้อยแล้ว');
             } catch (error) {
                 console.error("Sample data error:", error);
-                showToast('ไม่สามารถเพิ่มข้อมูลตัวอย่างได้');
+                showToast('ไม่สามารถเพิ่มข้อมูลตัวอย่างได้ (' + (error.code || 'error') + ')');
             } finally {
                 btn.disabled = false;
             }
